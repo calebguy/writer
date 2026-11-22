@@ -2,7 +2,7 @@ import { Providers } from "@/components/Providers";
 import { MobileBottomNav } from "@/components/mobile/MobileBottomNav";
 import { getAuthHint } from "@/utils/auth";
 import { cn } from "@/utils/cn";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { OG_IMAGE_URL } from "utils/constants";
 import { diatypeRoundedMono, ltRemark } from "./fonts";
@@ -11,6 +11,11 @@ import "./globals.css";
 export const metadata: Metadata = {
 	title: "Writer",
 	description: "Write today, forever",
+	appleWebApp: {
+		capable: true,
+		title: "Writer",
+		statusBarStyle: "default",
+	},
 	openGraph: {
 		title: "Writer",
 		description: "Write today, forever",
@@ -32,6 +37,12 @@ export const metadata: Metadata = {
 			},
 		],
 	},
+};
+
+export const viewport: Viewport = {
+	width: "device-width",
+	initialScale: 1,
+	viewportFit: "cover",
 };
 
 const getThemeBootstrapScript = (canUseStoredColors: boolean) => `(() => {
