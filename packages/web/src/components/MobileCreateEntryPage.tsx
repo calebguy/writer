@@ -25,18 +25,31 @@ import { cn } from "@/utils/cn";
 import { useTargetWallet } from "@/utils/hooks";
 import { getCachedDerivedKey } from "@/utils/keyCache";
 import {
+	PENDING_PRIVATE_ENTRY_RAW,
+	PENDING_PUBLIC_ENTRY_RAW,
 	buildOptimisticEntry,
 	prependOptimisticEntry,
+	replaceOptimisticEntryRaw,
 } from "@/utils/optimisticEntry";
 import { compress, encrypt } from "@/utils/utils";
-import { usePrivy } from "@privy-io/react-auth";
+import { type ConnectedWallet, usePrivy } from "@privy-io/react-auth";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Hex } from "viem";
 
 const MDX = dynamic(() => import("./markdown/MDX"), { ssr: false });
+
+type CreateEntrySubmission = {
+	optimisticEntryId: number;
+	markdown: string;
+	encrypted: boolean;
+	writer: Writer;
+	wallet: ConnectedWallet;
+	previousWriter: Writer;
+	draftBackup: Promise<void>;
+};
 
 export function MobileCreateEntryPage({ address }: { address: string }) {
 	const router = useRouter();
@@ -49,6 +62,7 @@ export function MobileCreateEntryPage({ address }: { address: string }) {
 	const [encrypted, setEncrypted] = useState(false);
 	const [isSigning, setIsSigning] = useState(false);
 	const [isSubmitting, setIsSubmitting] = useState(false);
+	const nextOptimisticEntryIdRef = useRef(-1);
 	const isExternalWallet = !!wallet && wallet.walletClientType !== "privy";
 	const hasUnsavedChanges = markdown.trim() !== "";
 	const confirmNavigation = useUnsavedChangesNavigation();
@@ -89,31 +103,59 @@ export function MobileCreateEntryPage({ address }: { address: string }) {
 		staleTime: WRITER_QUERY_STALE_TIME,
 	});
 
-	const { mutateAsync } = useMutation({
-		mutationFn: createChunkedEntry,
-		mutationKey: ["create-with-chunk", normalizedAddress],
-		onMutate: async (vars) => {
-			await queryClient.cancelQueries({ queryKey });
-			const previous = queryClient.getQueryData<Writer>(queryKey);
-			if (!previous) return { previous };
-
-			const optimisticEntry = buildOptimisticEntry(previous, {
-				id: -Date.now(),
-				markdown: vars.decompressed ?? "",
-				raw: vars.encodedContent,
-				author: vars.author ?? "",
-			});
-			queryClient.setQueryData<Writer>(queryKey, (current) =>
-				current ? prependOptimisticEntry(current, optimisticEntry) : current,
-			);
-			return { previous };
-		},
-		onError: (error, _vars, context) => {
-			if (!(error instanceof PartialEntryCreationError) && context?.previous) {
-				queryClient.setQueryData(queryKey, context.previous);
+	const { mutate, mutateAsync } = useMutation({
+		mutationFn: async ({
+			optimisticEntryId,
+			markdown,
+			encrypted,
+			writer,
+			wallet,
+		}: CreateEntrySubmission) => {
+			const compressedContent = await compress(markdown);
+			let encodedContent = `br:${compressedContent}`;
+			if (encrypted) {
+				const key = await getCachedDerivedKey(wallet, "v5", writer.storageId);
+				const encryptedContent = await encrypt(key, compressedContent);
+				encodedContent = `enc:v5:br:${encryptedContent}`;
 			}
+
+			queryClient.setQueryData<Writer>(queryKey, (current) =>
+				current
+					? replaceOptimisticEntryRaw(
+							current,
+							optimisticEntryId,
+							encodedContent,
+						)
+					: current,
+			);
+
+			const authToken = await getAccessToken();
+			if (!authToken) {
+				throw new Error("No auth token found");
+			}
+
+			return createChunkedEntry({
+				wallet,
+				address: writer.address as Hex,
+				legacyDomain: writer.legacyDomain,
+				encodedContent,
+				authToken,
+				onSigningChange: isExternalWallet ? setIsSigning : undefined,
+				decompressed: markdown,
+				author: wallet.address,
+			});
 		},
-		onSuccess: () => {
+		mutationKey: ["create-with-chunk", normalizedAddress],
+		onError: (error, submission) => {
+			console.error("Create entry failed:", error);
+			if (!(error instanceof PartialEntryCreationError)) {
+				queryClient.setQueryData(queryKey, submission.previousWriter);
+			}
+			setIsSubmitting(false);
+		},
+		onSuccess: async (_result, submission) => {
+			await submission.draftBackup;
+			await clearDraft();
 			router.refresh();
 		},
 		onSettled: () => {
@@ -126,49 +168,67 @@ export function MobileCreateEntryPage({ address }: { address: string }) {
 		router.push(`/writer/${address}`);
 	}, [address, confirmNavigation, hasUnsavedChanges, router]);
 
+	useEffect(() => {
+		router.prefetch(`/writer/${address}`);
+	}, [address, router]);
+
 	const handleCreate = useCallback(async () => {
 		if (!markdown.trim() || !writer || !wallet || isSubmitting) return;
 		setIsSubmitting(true);
-		try {
-			const compressedContent = await compress(markdown);
-			let versionedCompressedContent = `br:${compressedContent}`;
-			if (encrypted) {
-				const key = await getCachedDerivedKey(wallet, "v5", writer.storageId);
-				const encryptedContent = await encrypt(key, compressedContent);
-				versionedCompressedContent = `enc:v5:br:${encryptedContent}`;
-			}
 
-			const authToken = await getAccessToken();
-			if (!authToken) {
-				throw new Error("No auth token found");
-			}
+		void queryClient.cancelQueries({ queryKey });
+		const optimisticEntryId = nextOptimisticEntryIdRef.current--;
+		const previousWriter = queryClient.getQueryData<Writer>(queryKey) ?? writer;
+		const optimisticEntry = buildOptimisticEntry(previousWriter, {
+			id: optimisticEntryId,
+			markdown,
+			raw: encrypted ? PENDING_PRIVATE_ENTRY_RAW : PENDING_PUBLIC_ENTRY_RAW,
+			author: wallet.address,
+		});
+		queryClient.setQueryData<Writer>(queryKey, (current) =>
+			current ? prependOptimisticEntry(current, optimisticEntry) : current,
+		);
 
-			await mutateAsync({
-				wallet,
-				address: writer.address as Hex,
-				legacyDomain: writer.legacyDomain,
-				encodedContent: versionedCompressedContent,
-				authToken,
-				onSigningChange: isExternalWallet ? setIsSigning : undefined,
-				decompressed: markdown,
-				author: wallet.address,
-			});
-			await clearDraft();
+		const draftBackup = saveDraft().catch((error) => {
+			console.error("Could not preserve entry draft during submission:", error);
+		});
+
+		const submission: CreateEntrySubmission = {
+			optimisticEntryId,
+			markdown,
+			encrypted,
+			writer,
+			wallet,
+			previousWriter,
+			draftBackup,
+		};
+
+		if (!isExternalWallet) {
+			mutate(submission);
+			setMarkdown("");
 			router.push(`/writer/${address}`);
-		} catch (error) {
-			console.error("Create entry failed:", error);
-			setIsSubmitting(false);
+			return;
+		}
+
+		try {
+			await mutateAsync(submission);
+			setMarkdown("");
+			router.push(`/writer/${address}`);
+		} catch {
+			// Mutation callbacks restore the cache and preserve the draft.
 		}
 	}, [
 		address,
-		clearDraft,
 		encrypted,
-		getAccessToken,
 		isExternalWallet,
 		isSubmitting,
 		markdown,
+		mutate,
 		mutateAsync,
+		queryClient,
+		queryKey,
 		router,
+		saveDraft,
 		wallet,
 		writer,
 	]);
