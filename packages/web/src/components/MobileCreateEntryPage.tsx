@@ -99,10 +99,6 @@ export function MobileCreateEntryPage({ address }: { address: string }) {
 	}, [createEntryDraftId, saveDraft]);
 	useUnsavedChangesWarning(hasUnsavedChanges, unsavedChangesPrompt);
 
-	const clearEditor = useCallback(() => {
-		editorRef.current?.setMarkdown("");
-		setMarkdown("");
-	}, []);
 	const queryKey = writerQueryKey(normalizedAddress);
 	const { data: writer } = useQuery<Writer>({
 		queryKey,
@@ -163,7 +159,6 @@ export function MobileCreateEntryPage({ address }: { address: string }) {
 		onSuccess: async (_result, submission) => {
 			await submission.draftBackup;
 			await clearDraft();
-			router.refresh();
 		},
 		onSettled: () => {
 			queryClient.invalidateQueries({ queryKey });
@@ -212,21 +207,18 @@ export function MobileCreateEntryPage({ address }: { address: string }) {
 
 		if (!isExternalWallet) {
 			mutate(submission);
-			clearEditor();
-			router.push(`/writer/${address}`);
+			router.replace(`/writer/${address}`);
 			return;
 		}
 
 		try {
 			await mutateAsync(submission);
-			clearEditor();
-			router.push(`/writer/${address}`);
+			router.replace(`/writer/${address}`);
 		} catch {
 			// Mutation callbacks restore the cache and preserve the draft.
 		}
 	}, [
 		address,
-		clearEditor,
 		encrypted,
 		isExternalWallet,
 		isSubmitting,
