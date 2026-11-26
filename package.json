@@ -32,5 +32,9 @@
 		"chain:deploy:local": "make -C packages/chain deploy-local",
 		"writer": "bun --filter 'cli' writer"
 	},
-	"packageManager": "^bun@1.2.0"
+	"packageManager": "^bun@1.2.0",
+	"overrides": {
+		"js-yaml": "4.3.2",
+		"postcss": "8.5.33"
+	}
 }

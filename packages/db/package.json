@@ -5,15 +5,17 @@
 	"devDependencies": {
 		"@types/bun": "latest",
 		"@types/pg": "^8.11.10",
-		"drizzle-kit": "^0.30.1"
+		"drizzle-kit": "^0.31.11"
 	},
 	"peerDependencies": {
 		"typescript": "^5.0.0"
 	},
 	"dependencies": {
 		"@neondatabase/serverless": "^0.10.4",
-		"drizzle-orm": "^0.38.3",
-		"pg": "^8.16.3"
+		"drizzle-orm": "^0.45.4",
+		"pg": "^8.16.3",
+		"utils": "workspace:*",
+		"viem": "^2.33.0"
 	},
 	"scripts": {
 		"dev": "./dev.sh",
@@ -23,5 +25,6 @@
 		"up": "docker compose up -d --wait",
 		"down": "docker compose down -v --remove-orphans",
 		"status": "docker ps -f name=writer-db"
-	}
+	},
+	"exports": "./index.ts"
 }

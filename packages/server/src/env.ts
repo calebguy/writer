@@ -7,16 +7,17 @@ export enum AppEnv {
 
 const minString = () => z.string().min(1);
 
-const logNameExpectedReceived: z.ZodErrorMap = (issue, ctx) => {
-	if (issue.code === z.ZodIssueCode.invalid_type) {
-		const { path, expected, received } = issue;
+const formatEnvironmentError: z.ZodErrorMap = (issue) => {
+	if (issue.code === "invalid_type") {
+		const { path, expected, input } = issue;
+		const received = input === null ? "null" : typeof input;
 		return {
-			message: `${path.join(".")}: expected ${expected}, received ${received}`,
+			message: `${path?.join(".") ?? "environment"}: expected ${expected}, received ${received}`,
 		};
 	}
-	return { message: ctx.defaultError };
+	return undefined;
 };
-z.setErrorMap(logNameExpectedReceived);
+z.setErrorMap(formatEnvironmentError);
 
 const schema = z
 	.object({

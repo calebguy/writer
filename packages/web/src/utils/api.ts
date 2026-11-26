@@ -607,7 +607,8 @@ export type GetPublicWritersResponse = InferResponseType<
 export type PublicWriter = GetPublicWritersResponse["writers"][number];
 
 export type GetSavedResponse = InferResponseType<
-	(typeof client.saved)[":userAddress"]["$get"]
+	(typeof client.saved)[":userAddress"]["$get"],
+	200
 >;
 export type SavedWriter = GetSavedResponse["writers"][number];
 export type SavedEntry = GetSavedResponse["entries"][number];

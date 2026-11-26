@@ -73,7 +73,7 @@ const schema = z.object({
 	HEALTH_PORT: minString()
 		.transform((val) => Number(val))
 		.optional()
-		.default("3001"),
+		.default(3001),
 });
 
 export const env = schema.parse(process.env);

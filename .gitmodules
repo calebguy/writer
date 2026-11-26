@@ -3,4 +3,4 @@
 	url = https://github.com/OpenZeppelin/openzeppelin-contracts
 [submodule "packages/relay"]
 	path = packages/relay
-	url = https://github.com/ibremseth/durable-wallets
+	url = https://github.com/calebguy/durable-wallets
