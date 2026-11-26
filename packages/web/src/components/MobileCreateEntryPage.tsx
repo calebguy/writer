@@ -32,6 +32,7 @@ import {
 	replaceOptimisticEntryRaw,
 } from "@/utils/optimisticEntry";
 import { compress, encrypt } from "@/utils/utils";
+import type { MDXEditorMethods } from "@mdxeditor/editor";
 import { type ConnectedWallet, usePrivy } from "@privy-io/react-auth";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
@@ -62,6 +63,7 @@ export function MobileCreateEntryPage({ address }: { address: string }) {
 	const [encrypted, setEncrypted] = useState(false);
 	const [isSigning, setIsSigning] = useState(false);
 	const [isSubmitting, setIsSubmitting] = useState(false);
+	const editorRef = useRef<MDXEditorMethods>(null);
 	const nextOptimisticEntryIdRef = useRef(-1);
 	const isExternalWallet = !!wallet && wallet.walletClientType !== "privy";
 	const hasUnsavedChanges = markdown.trim() !== "";
@@ -75,6 +77,7 @@ export function MobileCreateEntryPage({ address }: { address: string }) {
 		: undefined;
 	const restoreDraft = useCallback(
 		(draft: { markdown: string; encrypted: boolean }) => {
+			editorRef.current?.setMarkdown(draft.markdown);
 			setMarkdown(draft.markdown);
 			setEncrypted(draft.encrypted);
 		},
@@ -96,6 +99,10 @@ export function MobileCreateEntryPage({ address }: { address: string }) {
 	}, [createEntryDraftId, saveDraft]);
 	useUnsavedChangesWarning(hasUnsavedChanges, unsavedChangesPrompt);
 
+	const clearEditor = useCallback(() => {
+		editorRef.current?.setMarkdown("");
+		setMarkdown("");
+	}, []);
 	const queryKey = writerQueryKey(normalizedAddress);
 	const { data: writer } = useQuery<Writer>({
 		queryKey,
@@ -205,20 +212,21 @@ export function MobileCreateEntryPage({ address }: { address: string }) {
 
 		if (!isExternalWallet) {
 			mutate(submission);
-			setMarkdown("");
+			clearEditor();
 			router.push(`/writer/${address}`);
 			return;
 		}
 
 		try {
 			await mutateAsync(submission);
-			setMarkdown("");
+			clearEditor();
 			router.push(`/writer/${address}`);
 		} catch {
 			// Mutation callbacks restore the cache and preserve the draft.
 		}
 	}, [
 		address,
+		clearEditor,
 		encrypted,
 		isExternalWallet,
 		isSubmitting,
@@ -297,6 +305,7 @@ export function MobileCreateEntryPage({ address }: { address: string }) {
 		<div className="grow flex flex-col min-h-0">
 			<div className="relative grow min-h-0 flex flex-col rounded-xs border border-dashed border-primary bg-surface overflow-hidden">
 				<MDX
+					ref={editorRef}
 					markdown={markdown}
 					autoFocus
 					aspectSquare={false}
