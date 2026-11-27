@@ -100,7 +100,10 @@ export function MobileCreateEntryPage({ address }: { address: string }) {
 	}, [createEntryDraftId, saveDraft]);
 	useUnsavedChangesWarning(hasUnsavedChanges, unsavedChangesPrompt);
 
-	const queryKey = writerQueryKey(normalizedAddress);
+	const queryKey = useMemo(
+		() => writerQueryKey(normalizedAddress),
+		[normalizedAddress],
+	);
 	const { data: writer } = useQuery<Writer>({
 		queryKey,
 		queryFn: ({ signal }) => getWriter(normalizedAddress as Hex, signal),
