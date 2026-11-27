@@ -1,6 +1,7 @@
 "use client";
 
 import { Check } from "@/components/icons/Check";
+import { EntryPlaceholder } from "@/components/EntryPlaceholder";
 import { Lock } from "@/components/icons/Lock";
 import { Unlock } from "@/components/icons/Unlock";
 import { MarkdownHelpLink } from "@/components/markdown/MarkdownGuide";
@@ -301,8 +302,9 @@ export function MobileCreateEntryPage({ address }: { address: string }) {
 					markdown={markdown}
 					autoFocus
 					aspectSquare={false}
-					placeholder={writer ? `Write in\n\n${writer.title}` : "Write"}
-					renderPlaceholderAsMarkdown={!!writer}
+					placeholder={
+						writer ? <EntryPlaceholder title={writer.title} /> : "Write"
+					}
 					onChange={setMarkdown}
 					className="bg-transparent text-black dark:text-white h-full flex w-full p-2! create-input-mdx"
 				/>

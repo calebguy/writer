@@ -25,6 +25,7 @@ import { useRef, useState } from "react";
 import type { Hex } from "viem";
 import CreateInput, { type CreateInputData } from "./CreateInput";
 import EntryList from "./EntryList";
+import { EntryPlaceholder } from "./EntryPlaceholder";
 
 export default function EntryListWithCreateInput({
 	writerTitle,
@@ -200,7 +201,7 @@ export default function EntryListWithCreateInput({
 				{canCreateEntries && (
 					<div className="hidden md:block">
 						<CreateInput
-							placeholderMarkdown={`Write in Place:\n\n${writerTitle}`}
+							placeholder={<EntryPlaceholder title={writerTitle} />}
 							onExpand={setIsExpanded}
 							canExpand={true}
 							onSubmit={handleSubmit}

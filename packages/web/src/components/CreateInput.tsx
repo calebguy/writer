@@ -14,7 +14,14 @@ import { useIsMac } from "@/utils/hooks";
 import { isEscapeKey, isPrimaryEnterShortcut } from "@/utils/keyboardShortcuts";
 import type { MDXEditorMethods } from "@mdxeditor/editor";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { LoadingRelic } from "./LoadingRelic";
 import { MarkdownHelpLink } from "./markdown/MarkdownGuide";
 import { MarkdownRenderer } from "./markdown/MarkdownRenderer";
@@ -27,8 +34,7 @@ export interface CreateInputData {
 }
 
 interface CreateInputProps {
-	placeholder?: string;
-	placeholderMarkdown?: string;
+	placeholder?: ReactNode;
 	onExpand?: (isExpanded: boolean) => void;
 	canExpand?: boolean;
 	onSubmit: (data: CreateInputData) => Promise<void> | void;
@@ -46,7 +52,6 @@ interface CreateInputProps {
 
 export default function CreateInput({
 	placeholder,
-	placeholderMarkdown,
 	onExpand,
 	onSubmit,
 	canExpand = false,
@@ -340,8 +345,7 @@ export default function CreateInput({
 					className={cn(
 						"bg-surface text-foreground flex-col placeholder:text-muted h-full flex w-full p-2 create-input-mdx",
 					)}
-					placeholder={placeholderMarkdown ?? placeholder}
-					renderPlaceholderAsMarkdown={!!placeholderMarkdown}
+					placeholder={placeholder}
 					onChange={setMarkdown}
 				/>
 				<div

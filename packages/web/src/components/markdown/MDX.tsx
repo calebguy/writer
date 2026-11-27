@@ -57,6 +57,7 @@ import {
 import "@mdxeditor/editor/style.css";
 import {
 	type FC,
+	type ReactNode,
 	useCallback,
 	useEffect,
 	useMemo,
@@ -64,8 +65,6 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import "./MDX.css";
 
 interface EditorProps {
@@ -74,8 +73,7 @@ interface EditorProps {
 	onChange?: (markdown: string) => void;
 	className?: string;
 	readOnly?: boolean;
-	placeholder?: string;
-	renderPlaceholderAsMarkdown?: boolean;
+	placeholder?: ReactNode;
 	autoFocus?: boolean;
 	aspectSquare?: boolean;
 }
@@ -555,7 +553,6 @@ const MDX: FC<EditorProps> = ({
 	className,
 	readOnly,
 	placeholder,
-	renderPlaceholderAsMarkdown = false,
 	autoFocus = false,
 	aspectSquare = true,
 }) => {
@@ -563,8 +560,6 @@ const MDX: FC<EditorProps> = ({
 	const editorRef = useRef<MDXEditorMethods>(null);
 	const [overlayContainer, setOverlayContainer] =
 		useState<HTMLDivElement | null>(null);
-	const showMarkdownPlaceholder =
-		renderPlaceholderAsMarkdown && !!placeholder && markdown.trim() === "";
 
 	useEffect(() => {
 		setOverlayContainer(containerRef.current);
@@ -666,7 +661,7 @@ const MDX: FC<EditorProps> = ({
 				markdown={editorMarkdown}
 				overlayContainer={overlayContainer}
 				readOnly={readOnly}
-				placeholder={renderPlaceholderAsMarkdown ? undefined : placeholder}
+				placeholder={placeholder}
 				autoFocus={autoFocus}
 				onError={(error) => {
 					console.error(error);
@@ -681,13 +676,6 @@ const MDX: FC<EditorProps> = ({
 					className,
 				)}
 			/>
-			{showMarkdownPlaceholder && (
-				<div className="mdx-markdown-placeholder prose" aria-hidden="true">
-					<ReactMarkdown remarkPlugins={[remarkGfm]}>
-						{placeholder}
-					</ReactMarkdown>
-				</div>
-			)}
 		</div>
 	);
 };
