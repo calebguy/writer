@@ -174,6 +174,8 @@ function buildContentSecurityPolicy(nonce: string) {
 			"frame-ancestors",
 			"https://calebguy.com",
 			"https://www.calebguy.com",
+			"http://localhost:5173",
+			"http://127.0.0.1:5173",
 		],
 		[
 			"child-src",
