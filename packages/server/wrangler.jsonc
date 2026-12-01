@@ -9,6 +9,7 @@
 	],
 	"workers_dev": true,
 	"services": [
+		{ "binding": "INGESTOR", "service": "writer-ingestor" },
 		{
 			"binding": "RELAY",
 			"service": "writer-durable-wallet"

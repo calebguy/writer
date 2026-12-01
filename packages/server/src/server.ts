@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { isChainWrite, nudgeIngestor } from "./ingestor";
 import { runWithHyperdriveDatabase } from "./constants";
 import { pollPendingTransactions } from "./poller";
 import { runWithRelayBinding } from "./relay";
@@ -16,6 +17,7 @@ interface WorkerExecutionContext {
 }
 
 interface WorkerEnv {
+	INGESTOR?: { nudge(): Promise<void> };
 	HYPERDRIVE: {
 		connectionString: string;
 	};
@@ -27,6 +29,12 @@ interface WorkerEnv {
 const app = new Hono<{ Bindings: WorkerEnv }>();
 
 app.use("*", cors());
+app.use("*", async (c, next) => {
+	await next();
+	if (c.env.INGESTOR && c.res.ok && isChainWrite(c.req.raw)) {
+		c.executionCtx.waitUntil(nudgeIngestor(c.env.INGESTOR));
+	}
+});
 app.get("/", (c) => c.text("write today, forever"));
 
 app.use("*", async (c, next) =>

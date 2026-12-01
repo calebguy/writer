@@ -1,0 +1,49 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "writer-ingestor",
+	"main": "src/worker/index.ts",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": ["nodejs_compat"],
+	"workers_dev": false,
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "INGESTOR",
+				"class_name": "ChainIngestor"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["ChainIngestor"]
+		}
+	],
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "f46916a6c115468189f486f2dde3f3d7",
+			"localConnectionString": "postgresql://writer:writer@127.0.0.1:5432/writer"
+		}
+	],
+	"triggers": {
+		"crons": ["* * * * *"]
+	},
+	"vars": {
+		"INGESTOR_ENABLED": "true",
+		"TARGET_CHAIN_ID": "10",
+		"FACTORY_ADDRESS": "0xF532F814a7A7291440Fc27AbB8CC845Ab86709c8",
+		"OLD_FACTORY_ADDRESS": "0xBd124A7D405c41fa2281603F39531d7E5D67C103,0x985c215D58475c69440F2054a1bCa10499a26b01,0x26F168EfaB385697cFB730BE7BC29F06E22E191A,0x33646c2F168Ecb7F9B6893Ea66F10C1753a3f9eb,0xA19e91f5c794BBe0632cC14bB51Db434573246e2,0x341e5b33BA0864e31DBA4c807888Fe3EFABe4E7E,0xA384ce45799Fe8dCb4cda082F204347425aC56FD,0x6445c946969ee7B01c9B74E10bB9143Ec49951D2,0x1eA747D3b28F614084dC40D611b9D0fd96e24916,0x28c7721ECff2246a9277CAd46ab2124f69Efd88E",
+		"START_BLOCK": "124800000",
+		"BLOCK_TAG": "latest"
+	},
+	"observability": {
+		"enabled": true,
+		"traces": {
+			"enabled": true
+		}
+	},
+	"secrets": {
+		"required": ["RPC_URL"]
+	}
+}

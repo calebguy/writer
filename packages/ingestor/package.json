@@ -1,21 +1,32 @@
 {
-  "name": "ingestor",
-  "version": "0.0.1",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "dev": "bun run --hot src/index.ts",
-    "start": "bun run src/index.ts",
-    "typecheck": "tsc --noEmit"
-  },
-  "dependencies": {
-    "db": "workspace:db",
-    "utils": "workspace:utils",
-    "viem": "^2.21.3",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "@types/bun": "latest",
-    "typescript": "^5.2.2"
-  }
+	"name": "ingestor",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "bun run --hot src/index.ts",
+		"start": "bun run src/index.ts",
+		"typecheck": "bun run types && tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+		"dev:worker": "wrangler dev --config wrangler.jsonc",
+		"build:worker": "wrangler deploy --dry-run --outdir dist",
+		"types": "wrangler types worker-configuration.d.ts --strict-vars false",
+		"test": "vitest run",
+		"test:integration": "vitest run --config vitest.integration.config.ts"
+	},
+	"dependencies": {
+		"db": "workspace:db",
+		"utils": "workspace:utils",
+		"viem": "^2.21.3",
+		"zod": "^4.6.7",
+		"pg": "^8.16.3"
+	},
+	"devDependencies": {
+		"@cloudflare/vitest-plugin": "^1.10.2",
+		"@types/bun": "latest",
+		"typescript": "^5.2.2",
+		"vitest": "^5.1.2",
+		"@types/pg": "^8.11.10",
+		"wrangler": "^4.168.0",
+		"@types/node": "^22.10.2"
+	}
 }
