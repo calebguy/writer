@@ -12,14 +12,18 @@ Cloudflare trial so it can be restarted for rollback.
 
 `INGESTOR_ENABLED` controls whether Cloudflare indexes events. Keep it `false`
 until Render is suspended; the production trial configuration now sets it to
-`true`. Postgres remains the application database in this phase. D1 migration is
-a separate change.
+`true`. Production now selects D1 with `DATABASE_BACKEND=d1`; the Postgres path
+remains available for rollback. See [database cutover and rollback](../db/README.md).
 
 ## Cloudflare execution
 
 One object (`chain:<TARGET_CHAIN_ID>`) coordinates this deployment's chain. It
-processes up to 2,000 blocks per alarm, opening a fresh Postgres connection via
-Hyperdrive. Successful event writes and `ingestor_cursor` advance in one transaction. The
+processes up to 2,000 blocks per alarm. With D1, each event and its replay marker
+commit atomically using `DB.batch()`. At most 100 new events are processed per
+alarm; busy ranges resume using their markers without advancing the checkpoint
+until the range is complete. The checkpoint update and journal cleanup are atomic.
+With Postgres, a fresh Hyperdrive connection commits the whole range in one
+transaction with per-event savepoints. The
 database cursor is authoritative; DO storage contains scheduling and health
 metadata, never entry contents. Retrying a committed batch resumes at its cursor.
 
@@ -32,8 +36,9 @@ independent minute cron repairs missing alarms. Neither depends on visitors.
 Alarms can be late or repeated. Event-handler failures are logged and skipped, matching the old ingestor. Later
 events are processed and the checkpoint advances past the failed event. Skipped
 data is not automatically retried; recovery requires an explicit replay. The
-Worker uses per-event SQL savepoints so an aborted statement cannot prevent the
-rest of the range from committing; writes within the failed event are rolled back.
+Worker rolls back writes within a failed event and records its skip, so later
+events can commit. D1 transport/availability failures retry rather than being
+recorded as bad-event skips.
 
 RPC, connection, savepoint-recovery and checkpoint/commit failures abort the range,
 retain its checkpoint, and retry with exponential backoff capped at one minute. A recovery alarm is
@@ -66,7 +71,9 @@ Alert on a stale `lastSuccessAt` or repeated `ingestion_failed` logs.
 ## Configuration
 
 - `RPC_URL`: Worker secret, an archive-capable HTTP Optimism endpoint.
-- `HYPERDRIVE`: existing Postgres database, preferably a cache-disabled config.
+- `DATABASE_BACKEND`: `d1` in production, `postgres` for the retained adapter.
+- `DB`: shared D1 database binding, also bound by the API.
+- `HYPERDRIVE`: retained Postgres database, preferably a cache-disabled config.
   Verify the configured ID/account and cache settings before activation.
 - `TARGET_CHAIN_ID`: checked against `eth_chainId` before each batch.
 - `FACTORY_ADDRESS`, `OLD_FACTORY_ADDRESS`: copy the complete live Render values.
@@ -114,7 +121,7 @@ zero, unchanged ciphertext, event skipping, continuation after SQL errors, RPC
 retry, checkpoint rollback, idempotent replay, chain identity,
 and bounded catchup. They do not validate a production RPC provider or Hyperdrive.
 
-## Production handoff
+## Original Render-to-Workers handoff (Postgres)
 
 1. Take a Postgres backup. Record the Render commit, complete factory list, start
    block, RPC settings and live cursor. Verify the Worker Hyperdrive points to
@@ -137,3 +144,7 @@ and bounded catchup. They do not validate a production RPC provider or Hyperdriv
 For rollback, deploy with `INGESTOR_ENABLED=false`, verify the object is disabled
 and any in-flight batch has finished, then restart Render at the database cursor.
 Do not start Render while a Cloudflare transaction is still running.
+
+These original handoff steps apply only while Postgres is authoritative. After the
+D1 cutover, follow the database rollback instructions above before restarting any
+Postgres ingestor; the retained database is no longer receiving application writes.

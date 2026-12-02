@@ -27,8 +27,8 @@ Writer enables users to create "places" (smart contract-backed writers) where th
 - **Agent Payments:** x402 for programmatic create/update/delete flows
 
 ### Database (packages/db)
-- **Database:** PostgreSQL (Neon serverless)
-- **ORM:** Drizzle
+- **Database:** Cloudflare D1 in production; PostgreSQL retained for local development and rollback
+- **ORM:** Drizzle (SQLite and retained Postgres adapters)
 
 ### Blockchain (packages/chain)
 - **Language:** Solidity ^0.8.13
@@ -318,3 +318,13 @@ client.writer[":address"].$get({ param: { address } })
 - **chunk:** Content chunks for large entries
 - **syndicate_tx:** Transaction tracking (pending → confirmed)
 - **user:** User preferences (color)
+
+## Production database cutover
+
+Both `writer-api` and `writer-ingestor` use the same D1 `DB` binding with
+`DATABASE_BACKEND=d1`. The Render ingestor remains suspended. Postgres code and
+Hyperdrive are retained for rollback; do not restart a Postgres ingestor while D1
+is authoritative. `WRITES_PAUSED=true` pauses API mutations and its receipt cron;
+`INGESTOR_ENABLED=false` stops the DO loop. See `packages/db/README.md` for import,
+verification, rollback and offchain-state preservation requirements. Apply SQLite
+migrations from `packages/db/d1/migrations`; `bun db:migrate` remains Postgres-only.

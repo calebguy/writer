@@ -1343,3 +1343,20 @@ export function savedEntryToJsonSafe(data: SavedEntryWithWriter) {
 }
 
 export { Db };
+
+// Mutation result metadata differs between drivers; callers only await completion.
+type CompletionOnly =
+	| "deleteEntry"
+	| "deleteWriter"
+	| "restoreWriter"
+	| "saveWriter"
+	| "unsaveWriter"
+	| "saveEntry"
+	| "unsaveEntry";
+export type Database = {
+	[K in keyof Db]: Db[K] extends (...args: infer A) => infer R
+		? (
+				...args: A
+			) => PromiseLike<K extends CompletionOnly ? unknown : Awaited<R>>
+		: never;
+};

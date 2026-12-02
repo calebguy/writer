@@ -1,4 +1,4 @@
-import type { Db } from "db";
+import type { Database as Db } from "db";
 
 export function makeRelayTxId(wallet: string, nonce: number): string {
 	return `dw:${wallet.toLowerCase()}:${nonce}`;

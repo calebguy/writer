@@ -1,3 +1,5 @@
+import { D1Db } from "db/d1";
+import { createD1EventProcessor, D1BatchYield } from "./d1-event";
 import { Socket } from "node:net";
 import { Db } from "db";
 import { Client } from "pg";
@@ -79,4 +81,61 @@ export async function runBatch(
 	} finally {
 		await client.end();
 	}
+}
+
+export async function runD1Batch(
+	config: IngestionConfig,
+	binding: D1Database,
+): Promise<BatchResult> {
+	const rpc = createPublicClient({
+		transport: http(config.RPC_URL, { timeout: 15_000, retryCount: 1 }),
+	});
+	if ((await rpc.getChainId()) !== config.TARGET_CHAIN_ID)
+		throw new Error("RPC chain does not match ingestion configuration");
+	const tip = await rpc.getBlock({ blockTag: config.BLOCK_TAG });
+	if (tip.number === null)
+		throw new Error("RPC did not return a numbered block");
+	const db = new D1Db(binding);
+	const cursor = await db.getCursor();
+	const fromBlock = cursor === null ? config.START_BLOCK : cursor + 1n;
+	let lastBlock = fromBlock - 1n;
+	if (fromBlock <= tip.number) {
+		const rangeEnd = fromBlock + MAX_BLOCKS_PER_RUN - 1n;
+		lastBlock = rangeEnd < tip.number ? rangeEnd : tip.number;
+		const registry = new AddressRegistry({
+			factories: [config.FACTORY_ADDRESS, ...config.OLD_FACTORY_ADDRESS],
+		});
+		await registry.seedFromDb(db);
+		try {
+			await ingestBlockRange({
+				db,
+				client: rpc,
+				registry,
+				fromBlock,
+				toBlock: lastBlock,
+				applyLog: createD1EventProcessor(db),
+			});
+		} catch (error) {
+			if (!(error instanceof D1BatchYield)) throw error;
+			return {
+				lastBlock: (fromBlock - 1n).toString(),
+				tip: tip.number.toString(),
+				behind: true,
+			};
+		}
+		// Successful events have atomic replay markers until their range is checkpointed.
+		await binding.batch([
+			binding
+				.prepare(
+					"INSERT INTO ingestor_cursor(id,last_block,updated_at) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET last_block=excluded.last_block,updated_at=excluded.updated_at",
+				)
+				.bind(lastBlock.toString(), Date.now()),
+			binding.prepare("DELETE FROM ingestor_event"),
+		]);
+	}
+	return {
+		lastBlock: lastBlock.toString(),
+		tip: tip.number.toString(),
+		behind: lastBlock < tip.number,
+	};
 }

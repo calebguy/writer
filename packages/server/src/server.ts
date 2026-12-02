@@ -1,7 +1,8 @@
+import type { D1Database } from "db/d1";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { isChainWrite, nudgeIngestor } from "./ingestor";
-import { runWithHyperdriveDatabase } from "./constants";
+import { runWithDatabase } from "./constants";
 import { pollPendingTransactions } from "./poller";
 import { runWithRelayBinding } from "./relay";
 import adminRoutes from "./routes/admin";
@@ -17,6 +18,9 @@ interface WorkerExecutionContext {
 }
 
 interface WorkerEnv {
+	DATABASE_BACKEND?: string;
+	WRITES_PAUSED?: string;
+	DB?: D1Database;
 	INGESTOR?: { nudge(): Promise<void> };
 	HYPERDRIVE: {
 		connectionString: string;
@@ -30,6 +34,22 @@ const app = new Hono<{ Bindings: WorkerEnv }>();
 
 app.use("*", cors());
 app.use("*", async (c, next) => {
+	if (
+		c.env.WRITES_PAUSED === "true" &&
+		!["GET", "HEAD", "OPTIONS"].includes(c.req.method)
+	) {
+		c.header("Retry-After", "60");
+		return c.json(
+			{
+				error:
+					"Writes are briefly paused for database maintenance. Please retry shortly.",
+			},
+			503,
+		);
+	}
+	await next();
+});
+app.use("*", async (c, next) => {
 	await next();
 	if (c.env.INGESTOR && c.res.ok && isChainWrite(c.req.raw)) {
 		c.executionCtx.waitUntil(nudgeIngestor(c.env.INGESTOR));
@@ -38,9 +58,7 @@ app.use("*", async (c, next) => {
 app.get("/", (c) => c.text("write today, forever"));
 
 app.use("*", async (c, next) =>
-	runWithHyperdriveDatabase(c.env.HYPERDRIVE.connectionString, () =>
-		runWithRelayBinding(c.env.RELAY, next),
-	),
+	runWithDatabase(c.env, () => runWithRelayBinding(c.env.RELAY, next)),
 );
 
 const api = app
@@ -58,8 +76,9 @@ export default {
 		return app.fetch(request, env, ctx);
 	},
 	scheduled(_event: unknown, env: WorkerEnv, ctx: WorkerExecutionContext) {
+		if (env.WRITES_PAUSED === "true") return;
 		ctx.waitUntil(
-			runWithHyperdriveDatabase(env.HYPERDRIVE.connectionString, () =>
+			runWithDatabase(env, () =>
 				runWithRelayBinding(env.RELAY, () => pollPendingTransactions()),
 			),
 		);

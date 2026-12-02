@@ -1,0 +1,24 @@
+{
+	"name": "writer-local-export-only",
+	"main": "export-worker.ts",
+	"account_id": "1e1d23d623382146c4ca714472fe4e7e",
+	"compatibility_date": "2026-11-30",
+	"compatibility_flags": ["nodejs_compat"],
+	"workers_dev": false,
+	"vars": { "RPC_URL": "https://rpc.invalid" },
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "writer-db",
+			"database_id": "8c9f2044-23a0-40c7-87b0-10665f29f0e7",
+			"remote": true
+		}
+	],
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "f46916a6c115468189f486f2dde3f3d7",
+			"remote": true
+		}
+	]
+}

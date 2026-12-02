@@ -19,6 +19,14 @@
 			"new_sqlite_classes": ["ChainIngestor"]
 		}
 	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "writer-db",
+			"database_id": "8c9f2044-23a0-40c7-87b0-10665f29f0e7",
+			"migrations_dir": "../db/d1/migrations"
+		}
+	],
 	"hyperdrive": [
 		{
 			"binding": "HYPERDRIVE",
@@ -30,6 +38,7 @@
 		"crons": ["* * * * *"]
 	},
 	"vars": {
+		"DATABASE_BACKEND": "d1",
 		"INGESTOR_ENABLED": "true",
 		"TARGET_CHAIN_ID": "10",
 		"FACTORY_ADDRESS": "0xF532F814a7A7291440Fc27AbB8CC845Ab86709c8",

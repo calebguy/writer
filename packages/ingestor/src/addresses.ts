@@ -1,4 +1,4 @@
-import type { Db } from "db";
+import type { Database as Db } from "db";
 import type { Hex } from "viem";
 
 export class AddressRegistry {

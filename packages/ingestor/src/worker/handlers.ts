@@ -1,4 +1,4 @@
-import type { Db } from "db";
+import type { Database as Db } from "db";
 import { decodeEventLog, type Hex, type Log, type PublicClient } from "viem";
 import type { AddressRegistry } from "../addresses";
 import {

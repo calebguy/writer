@@ -1,5 +1,5 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
-import { runBatch, type BatchResult } from "./batch";
+import { runBatch, runD1Batch, type BatchResult } from "./batch";
 import { parseConfig } from "./config";
 
 const IDLE_INTERVAL_MS = 10_000;
@@ -43,6 +43,9 @@ export class ChainIngestor extends DurableObject<Env> {
 	}
 
 	protected async ingest(): Promise<BatchResult> {
+		if (this.env.DATABASE_BACKEND === "d1")
+			return runD1Batch(parseConfig(this.env), this.env.DB);
+
 		return runBatch(
 			parseConfig(this.env),
 			this.env.HYPERDRIVE.connectionString,

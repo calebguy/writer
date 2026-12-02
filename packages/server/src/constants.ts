@@ -5,7 +5,8 @@ import { createPublicClient, http } from "viem";
 import { getTargetChain } from "./chain";
 import { env } from "./env";
 
-import { Db } from "db";
+import { Db, type Database } from "db";
+import { D1Db, type D1Database } from "db/d1";
 
 export const CREATE_FUNCTION_SIGNATURE =
 	"create(string title, address admin, address[] managers, bool publicWritable, bytes32 salt)";
@@ -21,9 +22,9 @@ export const DELETE_ENTRY_FUNCTION_SIGNATURE =
 	"removeWithSig(bytes signature, uint256 nonce, uint256 id)";
 
 const fallbackDb = new Db(env.DATABASE_URL);
-const databaseContext = new AsyncLocalStorage<Db | undefined>();
+const databaseContext = new AsyncLocalStorage<Database | undefined>();
 
-function currentDb(): Db {
+function currentDb(): Database {
 	return databaseContext.getStore() ?? fallbackDb;
 }
 
@@ -42,8 +43,29 @@ export const db = new Proxy(fallbackDb, {
 		const value = Reflect.get(activeDb, property, receiver);
 		return typeof value === "function" ? value.bind(activeDb) : value;
 	},
-}) as Db;
+}) as Database;
 export const publicClient = createPublicClient({
 	chain: getTargetChain(),
 	transport: http(env.RPC_URL),
 });
+
+export interface DatabaseBindings {
+	DATABASE_BACKEND?: string;
+	DB?: D1Database;
+	HYPERDRIVE: { connectionString: string };
+}
+export function runWithDatabase<T>(
+	bindings: DatabaseBindings,
+	callback: () => T | Promise<T>,
+): Promise<T> {
+	if (bindings.DATABASE_BACKEND === "d1") {
+		if (!bindings.DB) throw new Error("Missing D1 binding");
+		return Promise.resolve(
+			databaseContext.run(new D1Db(bindings.DB), callback),
+		);
+	}
+	return runWithHyperdriveDatabase(
+		bindings.HYPERDRIVE.connectionString,
+		callback,
+	);
+}
