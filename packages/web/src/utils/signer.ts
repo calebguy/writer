@@ -1,5 +1,5 @@
 import type { ConnectedWallet } from "@privy-io/react-auth";
-import { type Hex, getAddress, keccak256 } from "viem";
+import { type Hex, getAddress, hexToBytes, keccak256, stringToHex } from "viem";
 import { env } from "./env";
 
 const TARGET_CHAIN_ID = env.NEXT_PUBLIC_TARGET_CHAIN_ID;
@@ -313,7 +313,7 @@ export async function getDerivedSigningKeyV1(
 	wallet: ConnectedWallet,
 ): Promise<Uint8Array> {
 	const message = "encryption-key-derivation";
-	const encodedMessage = `0x${Buffer.from(message, "utf8").toString("hex")}`;
+	const encodedMessage = stringToHex(message);
 	const provider = await wallet.getEthereumProvider();
 	const method = "personal_sign";
 
@@ -327,7 +327,7 @@ export async function getDerivedSigningKeyV1(
 	const hash = keccak256(signature);
 
 	// Convert the hash to a Uint8Array
-	const key = Uint8Array.from(Buffer.from(hash.slice(2), "hex"));
+	const key = hexToBytes(hash);
 
 	// Truncate or expand the key to match AES requirements (e.g., 128 bits = 16 bytes)
 	return key.slice(0, 16); // Use the first 16 bytes for a 128-bit key
@@ -338,7 +338,7 @@ export async function getDerivedSigningKeyV2(
 	wallet: ConnectedWallet,
 ): Promise<Uint8Array> {
 	const message = "Writer: write (privately) today, forever";
-	const encodedMessage = `0x${Buffer.from(message, "utf8").toString("hex")}`;
+	const encodedMessage = stringToHex(message);
 	const provider = await wallet.getEthereumProvider();
 	const method = "personal_sign";
 
@@ -352,7 +352,7 @@ export async function getDerivedSigningKeyV2(
 	const hash = keccak256(signature);
 
 	// Convert the hash to a Uint8Array
-	const key = Uint8Array.from(Buffer.from(hash.slice(2), "hex"));
+	const key = hexToBytes(hash);
 
 	// Truncate or expand the key to match AES requirements (e.g., 128 bits = 16 bytes)
 	return key.slice(0, 16); // Use the first 16 bytes for a 128-bit key
@@ -364,7 +364,7 @@ export async function getDerivedSigningKeyV3(
 ): Promise<Uint8Array> {
 	const message =
 		"Writer: write (privately) today, forever.\n\nNOTE: Only sign this message on https://writer.place.";
-	const encodedMessage = `0x${Buffer.from(message, "utf8").toString("hex")}`;
+	const encodedMessage = stringToHex(message);
 	const provider = await wallet.getEthereumProvider();
 	const method = "personal_sign";
 
@@ -374,7 +374,7 @@ export async function getDerivedSigningKeyV3(
 	});
 
 	const hash = keccak256(signature);
-	const key = Uint8Array.from(Buffer.from(hash.slice(2), "hex"));
+	const key = hexToBytes(hash);
 	return key.slice(0, 16);
 }
 
@@ -457,9 +457,7 @@ export async function getDerivedSigningKeyV4(
 		params: [wallet.address, JSON.stringify(payload)],
 	})) as Hex;
 
-	const signatureBytes = Uint8Array.from(
-		Buffer.from(signature.slice(2), "hex"),
-	);
+	const signatureBytes = hexToBytes(signature);
 	const ikm = await crypto.subtle.importKey(
 		"raw",
 		signatureBytes as BufferSource,
@@ -521,9 +519,7 @@ export async function getDerivedSigningKeyV5(
 		params: [wallet.address, JSON.stringify(payload)],
 	})) as Hex;
 
-	const signatureBytes = Uint8Array.from(
-		Buffer.from(signature.slice(2), "hex"),
-	);
+	const signatureBytes = hexToBytes(signature);
 	const ikm = await crypto.subtle.importKey(
 		"raw",
 		signatureBytes as BufferSource,
