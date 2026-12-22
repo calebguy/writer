@@ -237,6 +237,9 @@ function responseWithSecurityHeaders(
 
 	const response = responseFactory(requestHeaders);
 	response.headers.set(cspResponseHeaderName(), csp);
+	if (process.env.WRITER_PREVIEW === "true") {
+		response.headers.set("X-Robots-Tag", "noindex, nofollow");
+	}
 	return response;
 }
 
@@ -244,6 +247,15 @@ const placePathPattern = /^\/writer\/(0x[a-fA-F0-9]{40})$/;
 const entryPathPattern = /^\/writer\/(0x[a-fA-F0-9]{40})\/(\d+)$/;
 
 export function middleware(request: NextRequest) {
+	if (
+		process.env.WRITER_PREVIEW === "false" &&
+		request.nextUrl.hostname === "writer.place"
+	) {
+		const canonicalUrl = request.nextUrl.clone();
+		canonicalUrl.hostname = "www.writer.place";
+		return NextResponse.redirect(canonicalUrl, 308);
+	}
+
 	return responseWithSecurityHeaders(request, (requestHeaders) => {
 		if (!prefersMarkdown(request)) {
 			return NextResponse.next({

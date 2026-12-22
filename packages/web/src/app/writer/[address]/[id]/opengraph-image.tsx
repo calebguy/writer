@@ -1,3 +1,4 @@
+import { loadOgFont, OG_BACKGROUND_URL } from "@/utils/ogAssets";
 import { ImageResponse } from "next/og";
 import { getWriterTitle, sanitizeWriterTitle } from "../metadata";
 
@@ -10,15 +11,10 @@ export const size = {
 export const contentType = "image/png";
 export const revalidate = 60;
 
-const OG_BACKGROUND_URL = "https://www.writer.place/images/OG.png";
 const TITLE_FONT_SIZE = 108;
 const LONG_TITLE_FONT_SIZE = 88;
 const EXTRA_LONG_TITLE_FONT_SIZE = 70;
 const ENTRY_LABEL_FONT_SIZE = 28;
-
-const ltRemarkRegular = fetch(
-	new URL("../../../fonts/lt-remark/LTRemark-Regular.otf", import.meta.url),
-).then((response) => response.arrayBuffer());
 
 function titleFontSize(title: string) {
 	if (title.length > 80) return EXTRA_LONG_TITLE_FONT_SIZE;
@@ -36,7 +32,7 @@ export default async function OpenGraphImage({
 	const title = rawTitle ? sanitizeWriterTitle(rawTitle) : "Writer";
 	const displayTitle = title.length > 0 ? title : "Writer";
 	const entryLabel = `entry ${id}`;
-	const fontData = await ltRemarkRegular;
+	const fontData = await loadOgFont();
 
 	return new ImageResponse(
 		<div
