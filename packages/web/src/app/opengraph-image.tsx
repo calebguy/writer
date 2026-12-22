@@ -1,3 +1,4 @@
+import { loadOgFont, OG_BACKGROUND_URL } from "@/utils/ogAssets";
 import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
@@ -9,14 +10,8 @@ export const size = {
 export const contentType = "image/png";
 export const revalidate = 60;
 
-const OG_BACKGROUND_URL = "https://www.writer.place/images/OG.png";
-
-const ltRemarkRegular = fetch(
-	new URL("./fonts/lt-remark/LTRemark-Regular.otf", import.meta.url),
-).then((response) => response.arrayBuffer());
-
 export default async function OpenGraphImage() {
-	const fontData = await ltRemarkRegular;
+	const fontData = await loadOgFont();
 
 	return new ImageResponse(
 		<div

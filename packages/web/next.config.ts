@@ -5,6 +5,18 @@ const nextConfig: NextConfig = {
 		return {
 			beforeFiles: [
 				{
+					source: "/.well-known/writer-agent.json",
+					destination: "/api/discovery/writer-agent",
+				},
+				{
+					source: "/.well-known/x402.json",
+					destination: "/api/discovery/x402",
+				},
+				{
+					source: "/.well-known/ai-catalog.json",
+					destination: "/api/discovery/ai-catalog",
+				},
+				{
 					source: "/docs.md",
 					destination: "/api/docs-markdown",
 				},

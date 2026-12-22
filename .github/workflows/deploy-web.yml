@@ -1,0 +1,70 @@
+name: Deploy web
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Frontend to deploy
+        type: choice
+        default: production
+        options: [production, preview]
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/deploy-web.yml
+      - bun.lock
+      - package.json
+      - packages/web/**
+      - packages/utils/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: writer-web-${{ inputs.target || 'production' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      DEPLOY_MODE: ${{ inputs.target == 'preview' && 'preview' || 'live' }}
+      NEXT_PUBLIC_BASE_URL: https://api.writer.place
+      NEXT_PUBLIC_PRIVY_APP_ID: clzekejfs079912zv96ahfm5a
+      NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID: d178d559d87d6933a4950314767bf38d
+      NEXT_PUBLIC_TARGET_CHAIN_ID: "10"
+      NEXT_PUBLIC_PREVIEWER_URL: https://previewer.writer.place
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - name: Test frontend utilities
+        working-directory: packages/web
+        run: bun test src/utils
+      - name: Build Worker
+        working-directory: packages/web
+        run: bun run build:vinext --mode "$DEPLOY_MODE"
+      - name: Typecheck frontend and Worker configuration
+        working-directory: packages/web
+        run: bun run typecheck
+      - name: Deploy frontend Worker
+        working-directory: packages/web
+        run: bunx cf deploy --prebuilt --mode "$DEPLOY_MODE"
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Check public routes
+        working-directory: packages/web
+        run: |
+          if [ "$DEPLOY_MODE" = "live" ]; then
+            node scripts/smoke.mjs https://www.writer.place --production
+          else
+            node scripts/smoke.mjs https://next.writer.place
+          fi
