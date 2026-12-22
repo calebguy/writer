@@ -57,7 +57,7 @@ using `cf deploy --prebuilt`; the most recent build replaces the local output. G
 existing `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` repository secrets;
 `.github/workflows/deploy-web.yml` builds, tests, deploys, and checks production
 on relevant main-branch changes. Manual dispatch can select production or preview.
-This automation becomes active when the migration branch is merged.
+This automation is active on `main`.
 
 No persistent response/data cache or Cloudflare Images binding is configured.
 Cookie-dependent HTML must remain uncached. Image components serve original
@@ -83,13 +83,11 @@ and external wallet signing, and mobile editor/navigation behavior with an
 authenticated account. The automated smoke test only exercises read requests
 and synthetic cookie hints; it does not establish authenticated write success.
 
-Keep the Vercel deployment available during the initial rollout. Before the
-cutover, DNS resolved `writer.place` to `216.198.79.1` (A record), and
-`www.writer.place` to `248869d424e00359.vercel-dns-017.com` (CNAME). To roll back,
-remove the production Worker custom domains and restore the Vercel DNS records
-with proxying disabled (both original records were DNS-only); confirm the
-existing apex-to-www redirect. The exact original records are saved locally in
-`.cloudflare/dns-cutover-backup.json`.
-Do not redeploy the Cloudflare production configuration while rolling back,
-because it reattaches those domains. Both frontends use the same API, so this
-does not require a database rollback.
+The Vercel project has been retired. Production and preview deployments use
+Cloudflare only; there are no Vercel GitHub Actions jobs or required checks.
+Historical Vercel commit statuses may remain visible on older commits.
+
+For a frontend rollback, redeploy a known-good commit through the Cloudflare
+workflow or restore a previous `writer-web` Worker version. Do not restore the
+old Vercel DNS records: that project no longer exists. A frontend rollback does
+not require a database rollback.
