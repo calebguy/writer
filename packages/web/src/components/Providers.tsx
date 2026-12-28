@@ -39,24 +39,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { targetChain } from "@/utils/chain";
 import { env } from "@/utils/env";
 import { usePathname, useRouter } from "next/navigation";
-const UNSAVED_CHANGES_HISTORY_MARKER = "__writerUnsavedGuard";
+import {
+	createUnsavedHistoryState,
+	removeUnsavedHistoryEntry,
+} from "@/utils/unsavedHistory";
 
 function normalizeUnsavedPrompt(
 	prompt: UnsavedChangesRegistration = UNSAVED_CHANGES_TITLE,
 ): UnsavedChangesPrompt {
 	if (typeof prompt === "string") return { title: prompt };
 	return prompt;
-}
-
-function createUnsavedHistoryState(state: unknown) {
-	if (state && typeof state === "object") {
-		return {
-			...(state as Record<string, unknown>),
-			[UNSAVED_CHANGES_HISTORY_MARKER]: true,
-		};
-	}
-
-	return { [UNSAVED_CHANGES_HISTORY_MARKER]: true };
 }
 
 function getBaseWriterAddress(pathname: string): string | null {
@@ -370,6 +362,9 @@ export function Providers({
 
 	useEffect(() => {
 		if (!hasUnsavedChanges) {
+			if (browserBackGuardActiveRef.current) {
+				removeUnsavedHistoryEntry(window.history, window.location.href);
+			}
 			browserBackGuardActiveRef.current = false;
 			allowNextPopRef.current = false;
 			bypassBeforeUnloadRef.current = false;
@@ -378,7 +373,7 @@ export function Providers({
 
 		if (!browserBackGuardActiveRef.current) {
 			window.history.pushState(
-				createUnsavedHistoryState(window.history.state),
+				createUnsavedHistoryState(window.history.state, window.location.href),
 				"",
 				window.location.href,
 			);
@@ -401,7 +396,7 @@ export function Providers({
 			}
 
 			window.history.pushState(
-				createUnsavedHistoryState(window.history.state),
+				createUnsavedHistoryState(window.history.state, window.location.href),
 				"",
 				window.location.href,
 			);
