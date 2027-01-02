@@ -54,6 +54,8 @@ export function encodeMarkdownBlankLinesForEditor(input: string) {
 }
 
 export function restoreMarkdownBlankLinesFromEditor(input: string) {
+	if (!input.includes(EDITOR_BLANK_LINE)) return input;
+
 	const output: string[] = [];
 	const lines = input.split("\n");
 	let pendingBlankLines = 0;

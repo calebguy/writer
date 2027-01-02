@@ -8,6 +8,11 @@ import {
 } from "./markdownBlankLines";
 
 describe("markdown blank lines", () => {
+	test("preserves unmarked editor output including trailing whitespace and code", () => {
+		const markdown =
+			"\n# Heading\n\nParagraph  \n\n\n```ts\n\nconst value = 1;\n```\n\n";
+		expect(restoreMarkdownBlankLinesFromEditor(markdown)).toBe(markdown);
+	});
 	test("encodes extra blank lines as editor paragraphs", () => {
 		expect(encodeMarkdownBlankLinesForEditor("one\n\ntwo")).toBe("one\n\ntwo");
 		expect(encodeMarkdownBlankLinesForEditor("one\n\n\ntwo")).toBe(

@@ -58,6 +58,7 @@ import "@mdxeditor/editor/style.css";
 import {
 	type FC,
 	type ReactNode,
+	memo,
 	useCallback,
 	useEffect,
 	useMemo,
@@ -542,10 +543,12 @@ const exampleTheme = {
 	},
 };
 
-/**
- * Extend this Component further with the necessary plugins or props you need.
- * proxying the ref is necessary. Next.js dynamically imported components don't support refs.
- */
+const MemoizedMDXEditor = memo(MDXEditor);
+
+function reportEditorError(error: unknown) {
+	console.error(error);
+}
+
 const MDX: FC<EditorProps> = ({
 	markdown,
 	ref,
@@ -565,9 +568,53 @@ const MDX: FC<EditorProps> = ({
 		setOverlayContainer(containerRef.current);
 	}, []);
 
-	const editorMarkdown = useMemo(
-		() => encodeMarkdownBlankLinesForEditor(markdown),
-		[markdown],
+	// MDXEditor reads markdown only at mount; subsequent replacements use the ref.
+	const [editorMarkdown] = useState(() =>
+		encodeMarkdownBlankLinesForEditor(markdown),
+	);
+	const plugins = useMemo(
+		() => [
+			headingsPlugin(),
+			imagePlugin({
+				disableImageResize: true,
+				ImageDialog: ImageEditDialog,
+				EditImageToolbar: WriterImageToolbar as FC,
+			}),
+			imageMarkdownShortcutPlugin(),
+			imageClickEditPlugin(),
+			listsPlugin(),
+			quotePlugin(),
+			pasteLinkPlugin(),
+			linkPlugin(),
+			codeBlockPlugin({ defaultCodeBlockLanguage: "ts" }),
+			codeMirrorPlugin({
+				codeBlockLanguages: {
+					js: "JavaScript",
+					ts: "TypeScript",
+					jsx: "JavaScript (React)",
+					tsx: "TypeScript (React)",
+					css: "CSS",
+					html: "HTML",
+					json: "JSON",
+					md: "Markdown",
+					sql: "SQL",
+					solidity: "Solidity",
+					python: "Python",
+					go: "Go",
+					rust: "Rust",
+					shell: "Shell",
+					bash: "Bash",
+					yaml: "YAML",
+					xml: "XML",
+				},
+				codeMirrorExtensions: [codeMirrorViewerSyntaxTheme],
+				autoLoadLanguageSupport: true,
+			}),
+			markdownShortcutPlugin(),
+			strikethroughShortcutPlugin(),
+			customLinkDialogPlugin(),
+		],
+		[],
 	);
 
 	useEffect(() => {
@@ -614,48 +661,8 @@ const MDX: FC<EditorProps> = ({
 			ref={containerRef}
 			style={{ position: "relative" }}
 		>
-			<MDXEditor
-				plugins={[
-					headingsPlugin(),
-					imagePlugin({
-						disableImageResize: true,
-						ImageDialog: ImageEditDialog,
-						EditImageToolbar: WriterImageToolbar as FC,
-					}),
-					imageMarkdownShortcutPlugin(),
-					imageClickEditPlugin(),
-					listsPlugin(),
-					quotePlugin(),
-					pasteLinkPlugin(),
-					linkPlugin(),
-					codeBlockPlugin({ defaultCodeBlockLanguage: "ts" }),
-					codeMirrorPlugin({
-						codeBlockLanguages: {
-							js: "JavaScript",
-							ts: "TypeScript",
-							jsx: "JavaScript (React)",
-							tsx: "TypeScript (React)",
-							css: "CSS",
-							html: "HTML",
-							json: "JSON",
-							md: "Markdown",
-							sql: "SQL",
-							solidity: "Solidity",
-							python: "Python",
-							go: "Go",
-							rust: "Rust",
-							shell: "Shell",
-							bash: "Bash",
-							yaml: "YAML",
-							xml: "XML",
-						},
-						codeMirrorExtensions: [codeMirrorViewerSyntaxTheme],
-						autoLoadLanguageSupport: true,
-					}),
-					markdownShortcutPlugin(),
-					strikethroughShortcutPlugin(),
-					customLinkDialogPlugin(),
-				]}
+			<MemoizedMDXEditor
+				plugins={plugins}
 				onChange={handleChange}
 				ref={editorRef}
 				markdown={editorMarkdown}
@@ -663,9 +670,7 @@ const MDX: FC<EditorProps> = ({
 				readOnly={readOnly}
 				placeholder={placeholder}
 				autoFocus={autoFocus}
-				onError={(error) => {
-					console.error(error);
-				}}
+				onError={reportEditorError}
 				trim={false}
 				spellCheck={true}
 				lexicalTheme={exampleTheme}

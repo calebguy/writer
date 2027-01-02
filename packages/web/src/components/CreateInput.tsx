@@ -26,6 +26,8 @@ import { LoadingRelic } from "./LoadingRelic";
 import { MarkdownHelpLink } from "./markdown/MarkdownGuide";
 import { MarkdownRenderer } from "./markdown/MarkdownRenderer";
 
+const HINT_MEASUREMENT_DELAY_MS = 150;
+
 const MDX = dynamic(() => import("./markdown/MDX"), { ssr: false });
 
 export interface CreateInputData {
@@ -243,7 +245,7 @@ export default function CreateInput({
 
 		const shell = editorShellRef.current;
 		const hint = hintRef.current;
-		if (!shell || !hint) {
+		if (!shell || !hint || shell.getClientRects().length === 0) {
 			setShowHint(true);
 			return;
 		}
@@ -255,7 +257,6 @@ export default function CreateInput({
 		}
 
 		const hintRect = hint.getBoundingClientRect();
-		const textRects: DOMRect[] = [];
 		const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
 		let node = walker.nextNode();
 		while (node) {
@@ -263,27 +264,31 @@ export default function CreateInput({
 				const range = document.createRange();
 				range.selectNodeContents(node);
 				for (const rect of Array.from(range.getClientRects())) {
-					if (rect.width > 0 && rect.height > 0) {
-						textRects.push(rect);
+					if (
+						rect.width > 0 &&
+						rect.height > 0 &&
+						rect.left < hintRect.right &&
+						rect.right > hintRect.left &&
+						rect.top < hintRect.bottom &&
+						rect.bottom > hintRect.top
+					) {
+						setShowHint(false);
+						return;
 					}
 				}
-				range.detach();
 			}
 			node = walker.nextNode();
 		}
-		const overlapsHint = textRects.some(
-			(rect) =>
-				rect.left < hintRect.right &&
-				rect.right > hintRect.left &&
-				rect.top < hintRect.bottom &&
-				rect.bottom > hintRect.top,
-		);
-		setShowHint(!overlapsHint);
+		setShowHint(true);
 	}, [markdown]);
 
 	useEffect(() => {
-		const frame = requestAnimationFrame(updateHintVisibility);
-		return () => cancelAnimationFrame(frame);
+		// Layout measurement is decorative; wait until rapid typing/deletion pauses.
+		const timeout = window.setTimeout(
+			updateHintVisibility,
+			HINT_MEASUREMENT_DELAY_MS,
+		);
+		return () => window.clearTimeout(timeout);
 	}, [updateHintVisibility]);
 
 	useEffect(() => {
